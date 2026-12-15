@@ -1,0 +1,59 @@
+# =============================================================================
+# core/config.py : 환경 설정 값 읽기
+# -----------------------------------------------------------------------------
+# - 프로젝트 맨 위 폴더의 .env 파일을 읽어서 settings 객체 하나로 모아 둡니다.
+# - 다른 파일에서는 아래처럼 꺼내 씁니다.
+#       from app.core.config import settings
+#       settings.database_url
+# - 왜 .env 에 따로 두나?
+#   DB 비밀번호·AI 토큰 같은 비밀 값을 코드에 직접 쓰면 GitHub 에 그대로 올라갑니다.
+#   그래서 비밀 값은 .env(Git 제외)에 두고, 키 이름만 .env.example 로 공유합니다.
+#
+# [외부 라이브러리] 설치: pip install pydantic-settings
+#   - pydantic-settings 2.16.4 : .env 파일·환경변수를 읽어 파이썬 클래스 속성으로 넣어 줌
+#   - (함께 설치됨) pydantic 2.14.4     : 값의 자료형(str, int 등)을 검사·변환
+#   - (함께 설치됨) python-dotenv 1.2.4 : .env 파일을 읽는 역할
+# =============================================================================
+
+# --- 기본 내장 모듈 ---
+from pathlib import Path  # 파일·폴더 경로를 객체로 다루는 모듈 (윈도우/맥 경로 차이를 알아서 처리)
+
+# --- 외부 라이브러리 ---
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# 프로젝트 맨 위 폴더(.env 가 있는 곳)의 경로를 구합니다.
+#   __file__        → 지금 이 파일(config.py)의 경로
+#   .resolve()      → 상대 경로를 전체(절대) 경로로 바꿈
+#   .parents[3]     → 위로 몇 단계 올라간 폴더
+#                     [0] core → [1] app → [2] backend → [3] 프로젝트 맨 위 폴더
+# 이렇게 하면 어느 폴더에서 서버를 실행하든 항상 같은 .env 를 찾습니다.
+ROOT = Path(__file__).resolve().parents[3]  # 프로젝트 맨 위 폴더
+
+
+class Settings(BaseSettings):
+    """설정 값 묶음.
+
+    BaseSettings 를 상속하면, 아래 속성 이름과 같은 키를 .env 에서 찾아 값을 넣어 줍니다.
+    (대소문자는 구분하지 않음: .env 의 DATABASE_URL → database_url)
+    """
+
+    # model_config : 이 설정 클래스가 어떻게 동작할지 정하는 옵션
+    #   - env_file=ROOT / ".env" → 맨 위 폴더의 .env 파일을 읽음
+    #                              (Path 객체는 / 연산자로 경로를 이어 붙일 수 있음)
+    #   - extra="ignore"         → .env 에 아래에 없는 키가 있어도 오류 없이 무시
+    model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
+
+    # "이름: 자료형 = 기본값" 형식입니다.
+    # .env 에 값이 있으면 그 값을, 없으면 = 뒤의 기본값을 사용합니다.
+    database_url: str = ""                             # PostgreSQL 접속 주소 (2주차에 사용)
+    ai_server_url: str = "http://172.18.31.50:8001"    # 과정에서 제공하는 AI 서버 주소 (강의실 내부망 전용)
+    ai_team_token: str = ""                            # AI 서버 호출용 팀 토큰 (비밀 값 → .env 에만 작성)
+    data_go_kr_api_key: str = ""                       # 공공데이터포털(data.go.kr) 인증키 (비밀 값 → .env 에만 작성)
+                                                       # 2주차 데이터 수집(collectors/)에서 사용
+    kma_apihub_key: str = ""                           # 기상청 API허브(apihub.kma.go.kr) 인증키 (비밀 값 → .env 에만 작성)
+                                                       # 요청 파라미터 이름이 serviceKey 가 아니라 authKey 임
+                                                       # 공공데이터포털 기상청 API 가 실패할 때 쓰는 예비 경로
+
+
+# 설정 객체를 한 번만 만들어 두고, 다른 파일에서는 이 settings 를 import 해서 씁니다.
+settings = Settings()
