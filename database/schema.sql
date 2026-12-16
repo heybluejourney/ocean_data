@@ -2,8 +2,22 @@
 -- database/schema.sql : ocean_data 테이블 정의 (자동 생성 파일)
 -- - backend/app/models/ 의 모델에서 core/init_db.py 가 만든 SQL입니다.
 -- - 직접 고치지 말고 모델을 고친 뒤 다시 생성합니다.
--- - 생성 시각: 2026-12-15 12:37
+-- - 생성 시각: 2026-12-16 15:01
 -- =============================================================
+
+CREATE TABLE coast_point (
+	point_id VARCHAR(30) NOT NULL, 
+	name VARCHAR(100) NOT NULL, 
+	city VARCHAR(10) NOT NULL, 
+	source VARCHAR(10) NOT NULL, 
+	source_code VARCHAR(10), 
+	latitude NUMERIC(9, 6) NOT NULL, 
+	longitude NUMERIC(9, 6) NOT NULL, 
+	tide_lat NUMERIC(9, 6), 
+	tide_lon NUMERIC(9, 6), 
+	collected_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	PRIMARY KEY (point_id)
+);
 
 CREATE TABLE collect_log (
 	api_name VARCHAR(50) NOT NULL, 
@@ -153,14 +167,15 @@ CREATE TABLE tide_observation (
 );
 
 CREATE TABLE tidebed_prediction (
-	point_name VARCHAR(50) NOT NULL, 
+	point_id VARCHAR(30) NOT NULL, 
 	predicted_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+	point_name VARCHAR(100) NOT NULL, 
 	latitude NUMERIC(9, 6) NOT NULL, 
 	longitude NUMERIC(9, 6) NOT NULL, 
 	tide_level FLOAT, 
 	ref_station VARCHAR(50), 
 	collected_at TIMESTAMP WITH TIME ZONE NOT NULL, 
-	PRIMARY KEY (point_name, predicted_at)
+	PRIMARY KEY (point_id, predicted_at)
 );
 
 CREATE TABLE typhoon_info (

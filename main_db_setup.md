@@ -1,7 +1,7 @@
 # ocean_data DB 구축 방법
 
 제주 바다 대시보드(ocean_data)가 쓰는 PostgreSQL DB를 준비하는 방법입니다.
-DB를 왜 쓰는지와 수집 방식은 [note/4-0.DB_collet.md](note/4-0.DB_collet.md)에, API별 요청 주소와 응답 항목은 [data_api_note.md](data_api_note.md)에 정리되어 있습니다.
+DB를 왜 쓰는지와 수집 방식은 [note/4-0.DB_collect.md](note/4-0.DB_collect.md)에, API별 요청 주소와 응답 항목은 [data_api_note.md](data_api_note.md)에 정리되어 있습니다.
 
 ## 지금 상태 (2026-12-15)
 
@@ -12,7 +12,7 @@ DB를 왜 쓰는지와 수집 방식은 [note/4-0.DB_collet.md](note/4-0.DB_coll
 | DB 이름 | `ocean_data` (인코딩 UTF8, 소유자 `ocean_app`) | ✅ 생성함 |
 | `.env`의 `DATABASE_URL` | `postgresql+psycopg://ocean_app:***@localhost:5432/ocean_data` | ✅ 바꿈 (관리자 주소는 주석 `# ADMIN_DATABASE_URL`로 남김) |
 | 앱 전용 계정 | `ocean_app` (관리자 아님, `ocean_data`와 `public` 스키마의 소유자) | ✅ 만듦 (2번) |
-| 테이블 | 13개 (데이터 12 + 수집 기록 `collect_log` 1), 모두 소유자 `ocean_app` | ✅ 만듦 (4번) |
+| 테이블 | 14개 (데이터 12 + 해안 지점 목록 `coast_point` 1 + 수집 기록 `collect_log` 1), 모두 소유자 `ocean_app` | ✅ 만듦 (4번) |
 | 데이터 적재 | 수집기 12개를 하나씩 실행해서 적재 (서버 시작 시 자동 수집은 아직) | ⏳ 진행 중 (5번) |
 | 파이썬 DB 라이브러리 | `SQLAlchemy 2.1.10`, `psycopg 3.3.10` (+ `psycopg-binary`, `tzdata`) | ✅ 설치함 (3번) |
 | `backend/app/core/database.py` | engine, SessionLocal, Base, get_db, 접속 확인 함수 | ✅ 작성함, 접속 확인 (3-3번) |
@@ -167,14 +167,15 @@ python -m app.core.init_db
   - 열을 바꿨다면 그 테이블을 지우고(`DROP TABLE 테이블이름;`) 다시 실행합니다. 캐시라서 수집기를 다시 돌리면 데이터가 돌아옵니다.
 - 만든 테이블의 CREATE TABLE SQL을 [database/schema.sql](database/schema.sql)에 저장합니다. 직접 고치지 않습니다.
 
-### 만든 테이블 (13개)
+### 만든 테이블 (14개)
 
 | 테이블 | 모델 파일 | 1행의 뜻 | 기본키 |
 |---|---|---|---|
 | `jeju_cctv` | `cctv.py` | CCTV 1대 | CCTV 코드 (`dataCd`) |
 | `tide_observation` | `tide_observation.py` | 관측소 × 관측 시각 | `obs_code`, 관측 시각 |
 | `tide_forecast` | `tide_forecast.py` | 관측소 × 만조·간조 시각 | `obs_code`, `predicted_at` |
-| `tidebed_prediction` | `tidebed.py` | 지점 × 예측 시각 | 지점 이름, 예측 시각 |
+| `coast_point` | `coast_point.py` | 해안 지점 1곳 (CCTV 19 + 해수욕장 5) | `point_id` (`cctv_51`, `beach_표선` …) |
+| `tidebed_prediction` | `tidebed.py` | 지점 × 예측 시각 | `point_id`, 예측 시각 |
 | `roms_forecast` | `roms.py` | 격자점 × 예측 시각 | 예측 시각, 위도, 경도 |
 | `short_forecast` | `short_forecast.py` | 격자 × 예보 시각 × 항목(TMP 등) | `nx`, `ny`, `forecast_at`, `category` |
 | `mid_sea_forecast` | `mid_sea_forecast.py` | 해역 × 날짜 × 시간대(am·pm·day) | `reg_id`, `forecast_date`, `period` |
@@ -192,7 +193,7 @@ python -m app.core.init_db
 
 ## 5. 데이터 적재
 
-`backend/collectors/`가 공공 API에서 받아 테이블에 넣습니다. 자세한 규칙은 [note/4-0.DB_collet.md](note/4-0.DB_collet.md) 3장에 있습니다.
+`backend/collectors/`가 공공 API에서 받아 테이블에 넣습니다. 자세한 규칙은 [note/4-0.DB_collect.md](note/4-0.DB_collect.md) 3장에 있습니다.
 
 - **언제**: 서버(FastAPI)를 켤 때 한 번, 켜져 있는 동안 API마다 정한 간격으로 넣습니다. 서버가 꺼져 있으면 수집하지 않습니다.
 - **어떻게**: 새 데이터를 받는 데 성공했을 때만 한 트랜잭션으로 지우고 넣습니다. 실패하면 기존 데이터를 그대로 둡니다.
@@ -205,8 +206,9 @@ cd backend
 python -m collectors.cctv              # 제주시 CCTV
 python -m collectors.tide_observation  # 조위관측소 관측값
 python -m collectors.tide_forecast     # 조석예보 만조·간조
-python -m collectors.tidebed           # TideBED 예측 조위
-python -m collectors.roms              # ROMS 예측 수온·해류 (약 1분 30초)
+python -m collectors.coast_point       # 해안 지점 목록 (CCTV 다음에 실행. 바뀐 지점만 INSERT·UPDATE·DELETE)
+python -m collectors.tidebed           # TideBED 예측 조위 (coast_point 24곳)
+python -m collectors.roms              # ROMS 예측 수온·해류 (coast_point 24곳 주변, 약 44번 호출)
 python -m collectors.short_forecast    # 기상청 단기예보
 python -m collectors.mid_sea_forecast  # 기상청 중기해상예보
 python -m collectors.mid_temperature   # 기상청 중기기온예보

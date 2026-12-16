@@ -1,14 +1,14 @@
-순서는 [note/4-0.DB_collet.md](note/4-0.DB_collet.md) 5장대로 가는 게 좋습니다.
+순서는 [note/4-0.DB_collect.md](note/4-0.DB_collect.md) 5장대로 가는 게 좋습니다.
 DB 준비 과정의 자세한 명령과 확인 결과는 [main_db_setup.md](main_db_setup.md)에 있습니다.
 
 ## 진행 순서
 | 순서 | 작업 | 이유 | 상태 |
 |---|---|---|---|
-| ⓪ | DB `ocean_data` 만들기, 앱 전용 계정 `ocean_app` 만들기 | 창고와 열쇠 ([note/4-4.app_account.md](note/4-4.app_account.md)) | ✅ 완료 (12-11) |
+| ⓪ | DB `ocean_data` 만들기, 앱 전용 계정 `ocean_app` 만들기 | 창고와 열쇠 ([note/4-1.app_account.md](note/4-1.app_account.md)) | ✅ 완료 (12-11) |
 | ① | 라이브러리 설치: `sqlalchemy`, `psycopg[binary]` | DB에 접속하고 테이블을 만들려면 필요합니다 | ✅ 완료 (12-11) |
 | ② | `core/database.py`: DB 연결과 세션 | collector와 repository가 함께 쓰는 출입문입니다 | ✅ 완료 (12-11) |
-| ③ | `models/`: 최신 데이터 테이블과 수집 기록 테이블 | collector가 넣을 자리입니다 | ✅ 완료: 데이터 12개 + 수집 기록 1개 = 13개 (12-15) |
-| ④ | `collectors/`: 수집 → 손질 → 교체 저장 | 실제 적재 | ✅ 완료: 공통 도구 + 수집기 12개 (12-15) |
+| ③ | `models/`: 최신 데이터 테이블과 수집 기록 테이블 | collector가 넣을 자리입니다 | ✅ 완료: 데이터 12개 + 수집 기록 1개 = 13개 (12-15), 해안 지점 목록 `coast_point` 추가 → 14개 (12-16) |
+| ④ | `collectors/`: 수집 → 손질 → 교체 저장 | 실제 적재 | ✅ 완료: 공통 도구 + 수집기 12개 (12-15), `coast_point.py` 추가 → 13개 (12-16) |
 | ⑤ | `main.py`: 서버 시작 시 수집하고 켜져 있는 동안 주기적으로 갱신 | 입고 시간표 | ⬜ 다음 차례 |
 | ⑥ | `repositories/`: 대시보드에 보여 줄 데이터 꺼내기 | 창고 직원 | ⬜ |
 
@@ -23,8 +23,9 @@ DB 준비 과정의 자세한 명령과 확인 결과는 [main_db_setup.md](main
 | 제주시 | `jeju_cctv` (`cctv.py`) | 월파 감시 CCTV 19곳 | 19행 (12-11) | 하루 1번 |
 | 해양조사원 | `tide_observation` (`tide_observation.py`) | 관측소 5곳 오늘 10분 간격 | 534행 (12-11) | 1시간마다 |
 | 해양조사원 | `tide_forecast` (`tide_forecast.py`) | 관측소 5곳 오늘·내일 만조·간조 | 37행 (12-11) | 하루 1번 |
-| 해양조사원 | `tidebed_prediction` (`tidebed.py`) | 애월·협재·함덕·중문 오늘 10분 간격 | 576행 (12-11) | 하루 1번 |
-| 해양조사원 | `roms_forecast` (`roms.py`) | 제주 범위 격자 283개 × 178시간 (168번 호출, 약 1분 30초) | 50,374행 (12-11) | 하루 1번 |
+| (지점 목록) | `coast_point` (`coast_point.py`) | CCTV 19곳 + 해수욕장 5곳의 좌표, TideBED용 바다 쪽 좌표 | 24행 (12-16) | 하루 1번 (CCTV 다음) |
+| 해양조사원 | `tidebed_prediction` (`tidebed.py`) | `coast_point` 24곳 오늘 10분 간격 | 3,456행 (12-16) | 하루 1번 |
+| 해양조사원 | `roms_forecast` (`roms.py`) | `coast_point` 24곳 주변 격자 39개 × 178시간 (약 44번 호출) | 6,942행 (12-16) | 하루 1번 |
 | 기상청 | `short_forecast` (`short_forecast.py`) | 제주시(52,38)·서귀포시(52,33) 최근 발표 | 1,670행 | 발표마다 (하루 8번) |
 | 기상청 | `mid_sea_forecast` (`mid_sea_forecast.py`) | 제주도 해상 5~10일 뒤, 오전·오후로 펼침 | 9행 | 발표마다 (하루 2번) |
 | 기상청 | `mid_temperature` (`mid_temperature.py`) | 제주·서귀포 5~10일 뒤 최저·최고기온 | 12행 | 발표마다 (하루 2번) |
@@ -60,7 +61,8 @@ CCTV로 공통 구조를 먼저 만들고(12-11), 해양조사원 4개(12-11), �
 1. **⑤ `main.py` 스케줄링**: 서버를 켤 때 12개를 한 번 수집하고, 켜져 있는 동안 위 표의 주기대로 다시 받습니다.
    - 도구 후보: `apscheduler`
    - `collect_log.last_success_at`을 보고 주기가 아직 지나지 않은 API는 건너뛰어 호출을 아낍니다.
-   - ROMS는 1분 30초가 걸리므로 서버 시작을 막지 않도록 백그라운드에서 돌립니다.
+   - 수집은 서버 시작을 막지 않도록 백그라운드에서 돌립니다. (ROMS는 12-16에 지점 주변만 받도록 줄여서 24곳 약 44번 호출, 약 45초입니다)
+   - 순서를 지킵니다: `cctv` → `coast_point` → `tidebed`·`roms`
 2. **⑥ `repositories/`와 조회 API**: 대시보드에 보여 줄 데이터와 수집 시각을 꺼냅니다.
 3. **무결성 테스트 (`backend/tests/`)**: 지금은 실패 시험을 손으로만 했습니다. pytest로 다시 돌릴 수 있게 만듭니다.
 

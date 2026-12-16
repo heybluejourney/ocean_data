@@ -1,10 +1,10 @@
 # ocean_data
 
 풀스택 과정 1차 프로젝트 구조를 직접 만들어 보며 익히는 개인 연습 저장소입니다.
-관심 도메인 데이터를 수집·가공하고, 과정에서 제공하는 LLM API로 인사이트를 만들어 대시보드로 보여주는 서비스를 목표로 합니다.
+제주 바다의 실시간 기상·해양 데이터(관측·예보·특보)를 수집해, 지금 상태를 대시보드로 보여주는 서비스를 목표로 합니다. 과정에서 제공하는 LLM API는 지점별 "지금 바다 브리핑" 문장을 만드는 데 씁니다. (분석 대시보드가 아닙니다)
 
 ```
-데이터 수집 → DB 적재 → API 조회 → AI 인사이트 생성 → 대시보드 표시
+데이터 수집 → DB 적재 → 지금 상태 계산(규칙으로 등급) → AI 브리핑 문장 → 대시보드 표시
 ```
 
 ## 기술 스택
@@ -28,16 +28,16 @@ ocean_data/
 │  │  │  ├─ config.py     # .env 값 읽기
 │  │  │  ├─ database.py   # DB 연결·세션 (2단계)
 │  │  │  └─ init_db.py    # 모델을 보고 테이블 만들기 + database/schema.sql 저장
-│  │  ├─ models/          # ORM 모델 = 테이블 정의 (2단계, 13개)
+│  │  ├─ models/          # ORM 모델 = 테이블 정의 (2단계, 14개)
 │  │  ├─ schemas/         # API 요청·응답 모양
 │  │  ├─ repositories/    # DB 조회 함수 (2단계)
-│  │  ├─ services/        # 집계·계산 (3단계)
+│  │  ├─ services/        # 지금 값 고르기·신선도·등급·AI 브리핑 (3단계)
 │  │  ├─ routers/         # API 주소 (/api/...)
 │  │  │  └─ health.py     # 서버 상태 확인 API
 │  │  └─ common/
 │  │     ├─ ai_client.py  # AI 서버 호출 (3단계)
 │  │     └─ prompt.py     # 프롬프트 만들기 (3단계)
-│  ├─ collectors/         # 공공 API 수집·손질·교체 저장 (2단계, 수집기 12개 + common.py)
+│  ├─ collectors/         # 공공 API 수집·손질·교체 저장 (2단계, 수집기 13개 + common.py)
 │  ├─ tests/
 │  └─ requirements.txt
 ├─ database/              # 테이블 SQL(schema.sql 자동 생성), ERD (2단계)
@@ -194,7 +194,7 @@ pip freeze > backend\requirements.txt
 
 | 파일 | 역할 |
 | --- | --- |
-| `.env.example` | `DATABASE_URL`, `AI_SERVER_URL`, `AI_TEAM_TOKEN` 키 이름만 기록 |
+| `.env.example` | `DATABASE_URL`, `GEMINI_API_KEY`, 공공 API 키 등 키 이름만 기록 (값은 `.env`에만) |
 | `backend/app/core/config.py` | 루트의 `.env`를 읽어 `settings` 객체로 제공 |
 | `backend/app/routers/health.py` | `/api/health` API를 라우터로 분리 |
 | `backend/app/main.py` | `include_router`로 라우터를 앱에 연결하는 역할만 담당 |
@@ -212,7 +212,7 @@ pip install sqlalchemy "psycopg[binary]"
 | [main_db_setup.md](main_db_setup.md) | DB `ocean_data`와 계정 `ocean_app` 만들기, 접속, 테이블 만들기, 수집기 실행 명령 |
 | [main_db_plan.md](main_db_plan.md) | 진행 순서와 지금 상태, 테이블·수집기 목록, 다음 할 일 |
 | [data_api_note.md](data_api_note.md) | 공공 API별 요청 주소, 응답 항목, 제주 지역 코드, 수집 주기 |
-| [note/4-0.DB_collet.md](note/4-0.DB_collet.md) | DB를 왜 쓰는지와 수집 규칙 (식당 비유) |
+| [note/4-0.DB_collect.md](note/4-0.DB_collect.md) | DB를 왜 쓰는지와 수집 규칙 (식당 비유) |
 
 ```powershell
 cd backend
@@ -225,8 +225,8 @@ python -m collectors.short_forecast  # 수집기 하나 실행 (예: 기상청 �
 - [x] 개발 환경 세팅 (가상환경, Git, GitHub 연결)
 - [x] 프로젝트 폴더 뼈대 구성
 - [x] 1단계 · FastAPI 백엔드와 API 구성 (진행 중: 설정·라우터 분리)
-- [ ] 2단계 · 데이터 수집·정제, DB 설계(ERD)와 적재·조회 (진행 중: DB·테이블 13개·수집기 12개 완료, 다음은 서버 시작 시 자동 수집)
-- [ ] 3단계 · LLM API로 인사이트 생성
+- [x] 2단계 · 데이터 수집·정제, DB 설계(ERD)와 적재·조회 (진행 중: DB·테이블 14개·수집기 13개 완료, 다음은 서버 시작 시 자동 수집)
+- [ ] 3단계 · 지점별 지금 상태 계산과 LLM API 브리핑 문장 생성
 - [ ] 4단계 · 대시보드 화면 구현과 문서화
 - [ ] 공통 · 예외 처리와 오류 로깅
 

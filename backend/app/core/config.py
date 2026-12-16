@@ -46,13 +46,18 @@ class Settings(BaseSettings):
     # "이름: 자료형 = 기본값" 형식입니다.
     # .env 에 값이 있으면 그 값을, 없으면 = 뒤의 기본값을 사용합니다.
     database_url: str = ""                             # PostgreSQL 접속 주소 (2주차에 사용)
-    ai_server_url: str = "http://172.18.31.50:8001"    # 과정에서 제공하는 AI 서버 주소 (강의실 내부망 전용)
-    ai_team_token: str = ""                            # AI 서버 호출용 팀 토큰 (비밀 값 → .env 에만 작성)
+    gemini_api_key: str = ""                           # Google AI Studio(Gemini) API 키 (비밀 값 → .env 에만 작성)
+                                                       # 결제를 연결하지 않은 프로젝트의 키라서 무료 등급으로 동작
+    gemini_model: str = ""                             # 브리핑 모델. 비어 있으면 아래 기본값을 씀 (common/ai_client.py)
+    ai_timeout: float = 15.0                           # AI 응답을 기다리는 최대 시간(초). 넘으면 기본 문장으로 대신함
     data_go_kr_api_key: str = ""                       # 공공데이터포털(data.go.kr) 인증키 (비밀 값 → .env 에만 작성)
                                                        # 2주차 데이터 수집(collectors/)에서 사용
     kma_apihub_key: str = ""                           # 기상청 API허브(apihub.kma.go.kr) 인증키 (비밀 값 → .env 에만 작성)
                                                        # 요청 파라미터 이름이 serviceKey 가 아니라 authKey 임
                                                        # 공공데이터포털 기상청 API 가 실패할 때 쓰는 예비 경로
+    collect_on_startup: bool = True                    # 서버가 켜질 때 오래된 데이터를 수집할지 (collectors/startup.py)
+                                                       # .env 에 COLLECT_ON_STARTUP=false 로 쓰면 끔
+                                                       # (화면만 고칠 때 등. "false"·"0" 같은 글자를 pydantic 이 bool 로 바꿔 줌)
 
 
 # 설정 객체를 한 번만 만들어 두고, 다른 파일에서는 이 settings 를 import 해서 씁니다.

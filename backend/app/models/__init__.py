@@ -9,6 +9,7 @@
 
 # --- 우리 프로젝트 모듈 ---
 from app.models.cctv import JejuCctv  # 제주시 월파 감시 CCTV (jeju_cctv)
+from app.models.coast_point import CoastPoint  # TideBED·ROMS를 받을 해안 지점 목록 (coast_point)
 from app.models.collect_log import CollectLog  # API별 수집 기록 (collect_log)
 from app.models.roms import RomsForecast  # 해양조사원 ROMS 예측 수온·해류 (roms_forecast)
 from app.models.tide_forecast import TideForecast  # 해양조사원 조석예보 만조·간조 (tide_forecast)
@@ -25,6 +26,7 @@ from app.models.lunar_calendar import LunarCalendar  # 천문연구원 음양력
 # __all__ : "from app.models import *" 했을 때 가져갈 이름 목록 (이 패키지가 공개하는 이름)
 __all__ = [
     "JejuCctv",
+    "CoastPoint",
     "CollectLog",
     "TideObservation",
     "TideForecast",
