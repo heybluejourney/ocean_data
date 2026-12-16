@@ -1,0 +1,382 @@
+/* =============================================================================
+   css/style.css : 홀 인테리어 - 바다 느낌의 색, 크기, 배치 (12-16 다듬음)
+   - 바탕 색: 깊은 바다(남색) → 얕은 바다(청록) → 물거품(아주 옅은 하늘색)
+   - 등급 색: 금지 산호빨강 · 위험 주황 · 현장확인필요 모래노랑 · 좋음 바다초록 (note/1.frontend.md)
+   - :root 의 --이름 : "CSS 변수". 색을 한곳에 모아 두고 var(--이름) 으로 꺼내 씀 → 바꿀 때 여기만 고치면 됨
+   - 외부 폰트·이미지 없음. 물결 무늬도 CSS 안에 SVG 글자로 직접 그림
+   ============================================================================= */
+
+:root {
+  /* 바다 색 */
+  --deep: #0b3a5b;      /* 깊은 바다 */
+  --sea: #0e6e8c;       /* 바다 */
+  --shallow: #2fa4b9;   /* 얕은 바다 */
+  --foam: #eef7f9;      /* 물거품 (페이지 바탕) */
+  --sand: #f6f1e7;      /* 모래 */
+
+  --card: #ffffff;
+  --text: #16324a;
+  --muted: #5f7889;
+  --line: #d6e6ec;
+  --shadow: 0 2px 10px rgba(11, 58, 91, 0.08);
+  --shadow-hover: 0 8px 22px rgba(11, 58, 91, 0.16);
+
+  /* 등급 색: 진한 색(글자·테두리) + 옅은 색(배경) */
+  --ban: #d6453d;     --ban-bg: #fdeceb;
+  --danger: #e8790f;  --danger-bg: #fff1e3;
+  --check: #c29010;   --check-bg: #fff7de;
+  --good: #1f9d7a;    --good-bg: #e3f6ef;
+}
+
+* { box-sizing: border-box; } /* 너비에 테두리·안쪽 여백까지 포함해서 계산 (크기 맞추기 쉬움) */
+
+/* HTML 의 hidden(숨김) 속성이 항상 이기게 함
+   .grid { display: grid } 처럼 display 를 정한 요소는 hidden 을 붙여도 보이는 문제가 있어서 추가 (12-16)
+   !important : 다른 규칙보다 무조건 우선 */
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  /* linear-gradient : 위→아래로 색이 자연스럽게 바뀌는 배경. 아래로 갈수록 모래색 */
+  background: linear-gradient(180deg, var(--foam) 0%, #f4f8f8 60%, var(--sand) 100%) fixed;
+  color: var(--text);
+  font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  line-height: 1.5;
+  min-height: 100vh; /* 100vh = 화면 높이 전체. 내용이 적어도 배경이 끝까지 */
+}
+
+.muted { color: var(--muted); }
+.error { color: var(--ban); }
+
+/* --- 머리말(hero) ---------------------------------------------------------- */
+.hero {
+  position: relative; /* 아래 ::after(물결)를 이 상자 기준으로 놓으려고 */
+  color: #fff;
+  /* 배경을 두 겹으로: 위 겹 = 바다색 반투명 덧칠, 아래 겹 = 제주 해안 사진
+     - 덧칠이 없으면 밝은 하늘 위의 흰 글자가 잘 안 읽혀서, 왼쪽(글자 쪽)은 진하게 오른쪽은 옅게 깔았음
+     - rgba(빨강, 초록, 파랑, 투명도) : 투명도 0 = 투명, 1 = 불투명
+     - center 60% / cover : 사진 가운데보다 조금 아래(바다·산책로)를 기준으로, 상자를 꽉 채우게 자르기 */
+  background:
+    linear-gradient(100deg, rgba(8, 44, 70, 0.88) 0%, rgba(11, 58, 91, 0.62) 45%, rgba(14, 110, 140, 0.18) 100%),
+    url("../images/jeju-coast.jpg") 38% 62% / cover no-repeat,
+    var(--deep); /* 사진을 못 불러오면 보일 바탕색 */
+  padding: 36px 28px 86px; /* 아래 여백을 넉넉히: 물결이 들어갈 자리 */
+  min-height: 340px;
+}
+/* 글자 뒤에 아주 옅은 그림자 → 사진의 밝은 부분 위에서도 또렷하게 */
+.hero h1, .hero .sub, .hero .eyebrow, .hero .legend { text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35); }
+/* ::after : 요소 맨 뒤에 CSS 로만 만드는 가짜 요소. 여기서는 물결 그림 */
+.hero::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -1px; /* -1px : 물결과 바탕 사이에 실금이 보이지 않게 */
+  height: 48px;
+  /* SVG(그림 그리는 글자)를 배경 이미지로. fill 색 = 페이지 바탕색(foam) → 바다가 물결 모양으로 끝나 보임
+     %23 은 # 를 주소용 글자로 쓴 것 (#eef7f9) */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 48' preserveAspectRatio='none'%3E%3Cpath d='M0 24 C 180 48 360 0 540 20 S 900 46 1080 22 S 1320 4 1440 22 L1440 48 L0 48 Z' fill='%23eef7f9'/%3E%3C/svg%3E") no-repeat;
+  background-size: 100% 100%;
+}
+.hero-inner { max-width: 1400px; margin: 0 auto; }
+.hero-top {
+  display: flex;                  /* 가로로 나란히 */
+  justify-content: space-between; /* 양 끝으로 벌리기 */
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;                /* 좁으면 다음 줄로 */
+}
+.eyebrow { margin: 0; font-size: 12px; letter-spacing: 0.18em; opacity: 0.75; }
+.hero h1 { margin: 2px 0 0; font-size: 30px; letter-spacing: -0.02em; }
+.hero .sub { margin: 4px 0 0; font-size: 14px; opacity: 0.85; }
+
+/* 사진의 밝은 부분 위에 놓이므로 반투명 남색 판을 깔아 글자가 잘 보이게 */
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  background: rgba(8, 44, 70, 0.55);
+  padding: 6px 6px 6px 14px;
+  border-radius: 999px;
+  backdrop-filter: blur(4px); /* 판 뒤의 사진을 살짝 흐리게 (유리 느낌) */
+}
+#refresh-btn {
+  font: inherit;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14); /* 반투명 흰색 → 유리처럼 */
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 999px; /* 아주 크게 → 알약 모양 */
+  padding: 6px 16px;
+  cursor: pointer;
+  transition: background 0.2s; /* 색이 0.2초 동안 부드럽게 바뀜 */
+}
+#refresh-btn:hover { background: rgba(255, 255, 255, 0.28); }
+
+/* 등급별 지점 수 요약 칩 */
+.summary { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--text);
+  font-size: 13px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+.chip strong { color: var(--level-color); font-size: 15px; }
+
+/* 범례 */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  font-size: 12px;
+  opacity: 0.85;
+}
+.dot {
+  display: inline-block;
+  width: 9px; height: 9px;
+  border-radius: 50%; /* 동그라미 */
+  margin-right: 6px;
+  background: var(--level-color);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.6);
+}
+.chip .dot { margin-right: 0; box-shadow: none; }
+
+/* --- 등급별 색 (카드·배지·점·브리핑이 같이 씀) -------------------------------
+   각 등급 클래스가 --level-color / --level-bg 두 변수만 정하고,
+   실제 요소들은 var(--level-color) 를 쓰는 방식 → 등급 색을 한곳에서 관리 */
+.level-ban    { --level-color: var(--ban);    --level-bg: var(--ban-bg); }
+.level-danger { --level-color: var(--danger); --level-bg: var(--danger-bg); }
+.level-check  { --level-color: var(--check);  --level-bg: var(--check-bg); }
+.level-good   { --level-color: var(--good);   --level-bg: var(--good-bg); }
+
+/* --- 특보 띠 --------------------------------------------------------------- */
+.warning-bar {
+  max-width: 1400px;
+  margin: 4px auto 0;
+  padding: 12px 16px;
+  background: var(--ban-bg);
+  border: 1px solid #f3c4c0;
+  border-left: 5px solid var(--ban);
+  color: var(--ban);
+  border-radius: 10px;
+}
+.stale-note { color: var(--danger); font-size: 13px; }
+
+/* --- 본문 2단 배치: 왼쪽 카드 목록, 오른쪽 자세히 ---------------------------- */
+.layout {
+  display: grid;
+  grid-template-columns: 1fr 400px; /* 왼쪽은 남는 폭 전부, 오른쪽은 400px */
+  gap: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 12px 28px 28px;
+  align-items: start;
+}
+/* 그리드 칸은 기본적으로 "안의 내용보다 좁아지지 않으려고" 해서, 좁은 화면에서 카드가 밖으로 넘칩니다.
+   min-width: 0 으로 "내용보다 좁아져도 된다"고 알려 줌 (12-16 휴대폰 화면에서 넘쳐서 추가) */
+.layout > * { min-width: 0; }
+
+/* 화면 폭이 960px 보다 좁으면(휴대폰 등) 한 줄로 쌓기 */
+@media (max-width: 960px) {
+  .layout { grid-template-columns: 1fr; padding: 12px 16px 24px; }
+  .hero { padding: 22px 16px 56px; }
+  .detail { position: static; } /* 한 줄로 쌓일 때는 상자를 화면에 붙여 두지 않음 */
+}
+
+/* --- 권역 토글 (제주시 · 서귀포시 · 우도 · 추자도) ---------------------------- */
+.region { margin-bottom: 12px; }
+.region-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font: inherit;
+  color: var(--deep);
+  text-align: left;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 18px;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: background 0.15s, box-shadow 0.15s;
+}
+.region-toggle:hover { background: #fff; box-shadow: var(--shadow-hover); }
+.region-toggle:focus-visible { outline: 3px solid var(--shallow); outline-offset: 2px; }
+/* [aria-expanded="true"] : 속성 값으로 고르기 → 열린 버튼만 모양을 바꿈 */
+.region-toggle[aria-expanded="true"] {
+  background: linear-gradient(135deg, #e3f3f7, #ffffff);
+  border-color: #b9dbe5;
+}
+
+.region-title { display: flex; align-items: baseline; gap: 10px; }
+.region-arrow {
+  display: inline-block;
+  color: var(--sea);
+  transition: transform 0.2s; /* 화살표가 0.2초 동안 부드럽게 돌아감 */
+}
+.region-toggle[aria-expanded="true"] .region-arrow { transform: rotate(90deg); } /* ▸ → ▾ */
+.region-name { font-size: 18px; font-weight: 700; }
+.region-count { font-size: 13px; color: var(--muted); }
+
+.region-levels { display: flex; flex-wrap: wrap; gap: 6px; }
+.region-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--level-color);
+  background: var(--level-bg);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.region-level .dot { margin-right: 0; box-shadow: none; width: 7px; height: 7px; }
+
+.region .grid { margin-top: 10px; }
+
+.grid {
+  display: grid;
+  /* 카드 최소 200px, 폭에 맞춰 자동으로 몇 칸인지 정함 */
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+/* 휴대폰처럼 아주 좁으면 카드 최소 폭을 줄여서 두 칸씩 */
+@media (max-width: 480px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .card { padding: 10px 10px 10px 13px; }
+  .card-head { flex-direction: column; } /* 이름 아래로 배지 */
+  .card-body { flex-direction: column; align-items: flex-start; }
+  .card-values { align-items: flex-start; }
+}
+
+/* --- 지점 카드 ------------------------------------------------------------- */
+.card {
+  position: relative;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;          /* button 은 기본 글꼴이 달라서 body 글꼴을 물려받게 */
+  color: inherit;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px 12px 16px;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+/* 카드 왼쪽의 등급 색 띠 (::before 로 그린 얇은 막대) */
+.card::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 5px;
+  background: var(--level-color, var(--line));
+}
+.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); } /* 살짝 떠오르기 */
+.card.selected { border-color: var(--sea); box-shadow: 0 0 0 2px var(--sea), var(--shadow-hover); }
+.card:focus-visible { outline: 3px solid var(--shallow); outline-offset: 2px; } /* 키보드로 고를 때 표시 */
+
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+.card-name { font-weight: 700; font-size: 15px; line-height: 1.35; }
+
+.card-body { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.card-temp { color: var(--sea); line-height: 1; }
+.card-temp .temp-num { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+.card-temp .temp-unit { font-size: 14px; margin-left: 1px; }
+.card-values {
+  display: flex;
+  flex-direction: column; /* 세로로 쌓기 */
+  align-items: flex-end;
+  font-size: 12px;
+  color: var(--muted);
+}
+.stale-tag {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+
+/* 등급 배지 */
+.badge {
+  flex-shrink: 0; /* 이름이 길어도 배지는 줄어들지 않게 */
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--level-color);
+  background: var(--level-bg);
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap; /* 배지 글자가 두 줄로 꺾이지 않게 */
+}
+
+/* --- 오른쪽 자세히 ---------------------------------------------------------- */
+.detail {
+  position: sticky; /* 목록을 내려도 오른쪽 상자는 화면에 붙어 있게 */
+  top: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  overflow: hidden; /* 머리 띠의 둥근 모서리가 상자 밖으로 안 나가게 */
+}
+.detail > h2, .detail > p { margin: 18px 20px; } /* 불러오는 중·오류 문구 */
+.detail-empty { padding: 36px 24px; text-align: center; color: var(--muted); }
+.detail-empty p { margin: 0; }
+.wave-icon { font-size: 36px; color: var(--shallow); margin-bottom: 8px !important; }
+
+/* 상세 머리: 옅은 바다색 띠 위에 이름·등급·큰 수온 */
+.detail-head {
+  padding: 18px 20px 16px;
+  background: linear-gradient(135deg, #e3f3f7, #f3fafb);
+  border-bottom: 1px solid var(--line);
+}
+.detail-title { display: flex; align-items: center; gap: 10px; }
+.detail-title h2 { margin: 0; font-size: 22px; color: var(--deep); }
+.detail-temp { margin-top: 10px; color: var(--sea); line-height: 1; }
+.detail-temp .temp-num { font-size: 42px; font-weight: 700; letter-spacing: -0.03em; }
+.detail-temp .temp-unit { font-size: 18px; margin-left: 2px; }
+.detail-temp .temp-note { display: block; margin-top: 6px; font-size: 12px; color: var(--muted); }
+
+.briefing {
+  margin: 16px 20px;
+  padding: 14px 16px;
+  background: var(--level-bg);
+  border-left: 4px solid var(--level-color);
+  border-radius: 10px;
+  font-size: 14.5px;
+}
+.briefing p { margin: 0 0 8px; }
+
+.values {
+  display: grid;
+  grid-template-columns: max-content 1fr; /* 이름 칸은 글자만큼, 값 칸은 나머지 */
+  gap: 8px 16px;
+  margin: 0 20px;
+  font-size: 14px;
+}
+.values dt { color: var(--muted); }
+.values dd { margin: 0; }
+.wind-arrow {
+  display: inline-block;
+  margin-right: 6px;
+  color: var(--sea);
+  font-weight: 700;
+}
+
+.detail-foot { margin: 16px 20px 18px; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 12px; }
+.detail-foot p { margin: 2px 0; }
+
+/* --- 바닥글 ---------------------------------------------------------------- */
+footer { max-width: 1400px; margin: 0 auto; padding: 0 28px 28px; font-size: 12px; }

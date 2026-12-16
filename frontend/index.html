@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<!--
+  index.html : 홀 배치도 - 제주 바다 실시간 현황판의 자리 배치
+  - 이 파일은 "어디에 무엇을 둘지"만 정합니다. 값은 비워 두고, js/app.js 가 API 에서 받아 채웁니다.
+  - 여는 법 (둘 중 하나)
+      1) 서버를 켜고(backend 폴더에서 uvicorn app.main:app --reload) http://localhost:8000 접속  ← 추천
+      2) VS Code Live Server 로 이 파일 열기 (http://localhost:5500). 서버는 따로 켜 둬야 함
+  - 외부 라이브러리·CDN·이미지 없음 (인터넷이 안 되는 곳에서도 동작하게)
+  - 12-16 바다 느낌으로 다듬음: 머리말(hero)에 제주 해안 사진(images/jeju-coast.jpg) + 바다색 덧칠 + 물결,
+    등급별 지점 수 요약, 지점은 권역(제주시·서귀포시·우도·추자도)별 토글 버튼으로 열고 닫음
+-->
+<html lang="ko">
+<head>
+  <!-- meta charset : 한글이 깨지지 않게 UTF-8 로 읽으라는 표시 -->
+  <meta charset="UTF-8">
+  <!-- viewport : 휴대폰에서도 화면 폭에 맞춰 보이게 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>제주 바다 지금 어때?</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- 머리말(hero): 제목, 기준 시각, 새로고침, 등급별 지점 수, 범례. 아래쪽 물결은 css 의 ::after 로 그림 -->
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="hero-top">
+        <div>
+          <p class="eyebrow">JEJU SEA · LIVE</p>
+          <h1>제주 바다 지금 어때?</h1>
+          <p class="sub">해안 지점 24곳의 실시간 바다 상태 · 5분마다 자동 갱신<br>권역을 누르면 지점이 펼쳐져요</p>
+        </div>
+        <div class="hero-actions">
+          <span id="updated-at">불러오는 중…</span>
+          <button id="refresh-btn" type="button">새로고침</button>
+        </div>
+      </div>
+
+      <!-- 등급별 지점 수 요약 (js 가 채움). 예) 좋음 4 · 현장확인필요 20 -->
+      <div id="summary" class="summary"></div>
+
+      <!-- 등급 설명 (색 범례) -->
+      <ul class="legend">
+        <li><span class="dot level-ban"></span>금지 · 풍랑·태풍 특보</li>
+        <li><span class="dot level-danger"></span>위험 · 파고 1.5m↑ 또는 풍속 10m/s↑</li>
+        <li><span class="dot level-check"></span>현장확인필요</li>
+        <li><span class="dot level-good"></span>좋음 · 파고 0.5m↓ 그리고 풍속 5m/s↓</li>
+      </ul>
+    </div>
+  </header>
+
+  <!-- 특보 띠: 발효 중인 특보가 있을 때만 보임 (hidden = 처음엔 숨김) -->
+  <div id="warning-bar" class="warning-bar" hidden></div>
+
+  <main class="layout">
+    <!-- 왼쪽: 지점 카드 목록 (행정시별로 js 가 채움) -->
+    <section id="spot-list" class="spot-list" aria-label="지점 목록">
+      <p class="muted">지점 목록을 불러오는 중…</p>
+    </section>
+
+    <!-- 오른쪽: 카드를 누르면 그 지점의 자세한 상태 + AI 브리핑 -->
+    <aside id="detail" class="detail" aria-live="polite">
+      <div class="detail-empty">
+        <p class="wave-icon" aria-hidden="true">〰</p>
+        <p>지점 카드를 누르면<br>자세한 상태와 안내 문장이 나와요.</p>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 바닥글: 서버 점검표 (/api/health) -->
+  <footer id="health" class="muted">서버 상태 확인 중…</footer>
+
+  <!-- 스크립트는 body 맨 끝에: 위의 자리(요소)들이 다 만들어진 뒤에 실행되도록 -->
+  <!-- api.js(주문 넣기)를 먼저, app.js(차리기)를 나중에 불러야 app.js 가 api.js 함수를 쓸 수 있음 -->
+  <script src="js/api.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

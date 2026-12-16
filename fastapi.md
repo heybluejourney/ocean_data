@@ -32,10 +32,11 @@ backend/
 │   │   ├── warning.py
 │   │   └── briefing.py
 │   └── routers/             API 주소 (/api/...)
-│       ├── health.py          ✅ GET /api/health
+│       ├── health.py          ✅ GET /api/health (백엔드·DB·AI 점검표)
 │       └── status.py          ✅ GET /api/status, /api/spots, /api/warnings
 ├── collectors/              ✅ 공공 API 수집기 13개 + common.py(공통 규칙) + startup.py(서버 시작 수집)
 └── tests/                   ⬜ 비어 있음
+frontend/                    ✅ 현황판 화면: index.html, css/style.css, js/api.js(주문), js/app.js(그리기)
 ```
 
 | 계층 | 하는 일 | 하지 않는 일 |
@@ -55,7 +56,9 @@ backend/
 - **`lifespan`**: 서버가 켜질 때 `collectors/startup.py`의 수집을 **백그라운드 스레드**로 시작하고 바로 요청을 받습니다. (수집이 몇 분 걸려도 서버는 바로 뜸)
   - `.env`에 `COLLECT_ON_STARTUP=false`를 쓰면 수집하지 않습니다.
 - 실행: `backend` 폴더에서 `uvicorn app.main:app --reload` → Swagger `http://localhost:8000/docs`
-- ⬜ 아직: CORS 설정, `frontend/` 정적 파일 마운트(`StaticFiles`)
+- **화면도 같이 열어 줍니다**: `app.mount("/", StaticFiles(directory=frontend, html=True))` → `http://localhost:8000`이 현황판. 화면과 API 주소가 같아 CORS가 필요 없어요.
+  - mount 는 반드시 `include_router` 뒤에. `/`는 모든 주소를 받아서 앞에 두면 `/api/...`까지 가로챕니다.
+- **CORS**: Live Server(5500)로 화면을 열 때를 위해 `http://localhost:5500`, `http://127.0.0.1:5500`의 GET 요청을 허가합니다.
 
 ### 2-2. [core/config.py](backend/app/core/config.py)
 - 프로젝트 루트의 `.env`를 읽어 `settings` 객체에 담습니다. (`pydantic-settings`)
@@ -124,7 +127,7 @@ ORM 세션 **한 가지 방식**만 씁니다. (처음 설계의 psycopg 커넥�
 
 | 주소 | 응답 | 오류 |
 | --- | --- | --- |
-| `GET /api/health` | `{"status": "ok"}` | |
+| `GET /api/health` | `status`(DB 정상이면 ok, 아니면 degraded), `db`(실제 접속), `ai`(키 유무·모델·마지막 호출 결과) | DB가 꺼져도 200 |
 | `GET /api/status?spot=애월` | 수온(예측)·파고·풍속·풍향·기온·하늘·강수·조위·다음 만조/간조·특보·등급·신선도·브리핑 | 없는 지점 404, spot 빠짐 422 |
 | `GET /api/spots` | 24곳의 이름·좌표·등급·수온·파고·풍속·stale | |
 | `GET /api/warnings` | 살아 있는 특보 목록, 가장 최근 발표 원문, 태풍정보 | |
@@ -172,25 +175,25 @@ ORM 세션 **한 가지 방식**만 씁니다. (처음 설계의 psycopg 커넥�
 
 | 파일 | 현재 | 남은 일 |
 | --- | --- | --- |
-| main.py | 라우터 2개, lifespan(서버 시작 수집) | CORS, frontend 마운트 |
+| main.py | 라우터 2개, lifespan(서버 시작 수집), CORS, frontend 마운트 | |
 | core/config.py | DB·Gemini·API 키·수집 설정 | 필요하면 `cors_origins` |
 | core/database.py | engine, SessionLocal, Base, get_db | |
 | models/ | 14개 | |
 | collectors/ | 수집기 13개 + startup | |
 | repositories/ | 7개 파일 | |
 | services/ | status.py, warning.py, briefing.py | |
-| routers/ | health, status | |
+| routers/ | health(점검표), status | |
 | common/ai_client.py, prompt.py | Gemini 호출, 브리핑 대본·검사 | |
 | schemas/ | 빈 패키지 | (선택) 응답 모델로 `/docs`에 응답 모양 표시 |
 | tests/ | 비어 있음 | pytest: `calc_level`, 특보 해석, 수집 실패 시험 |
-| frontend/ | index.html 뼈대 | 4단계 |
+| frontend/ | 현황판: 특보 띠, 지점 카드 24개, 상세·AI 브리핑, 5분 자동 갱신 | |
 
 ## 5. 남은 순서
 
 1. ~~AI 브리핑~~ ✅ 12-16 (Gemini)
-2. `/api/health`에서 DB·AI 상태까지 확인
+2. ~~`/api/health`에서 DB·AI 상태까지 확인~~ ✅ 12-16 (AI는 실제 호출 없이 키·마지막 브리핑 결과만)
 3. `tests/` : 규칙(`calc_level`), 특보 해석(`active_warnings`), 브리핑 검사(`clean_briefing`)부터 pytest로
-4. `main.py`에 CORS, `frontend/` 정적 서빙 추가 → 4단계 화면
+4. ~~`main.py`에 CORS, `frontend/` 정적 서빙 추가 → 4단계 화면~~ ✅ 12-16
 
 ## 6. 라이브러리
 

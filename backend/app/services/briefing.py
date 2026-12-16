@@ -30,6 +30,10 @@ RETRY_AFTER = timedelta(minutes=5)
 _cache: dict[str, dict] = {}
 _lock = threading.Lock()
 
+# 마지막으로 AI 를 실제로 부른 결과 (/api/health 에서 보여 줌)
+#   health 를 부를 때마다 AI 를 새로 호출하면 무료 한도를 쓰게 되므로, 브리핑 때의 결과를 기억해 둡니다.
+last_call: dict = {"at": None, "ok": None, "error": None}
+
 
 def _ingredients(status: dict) -> tuple:
     """문장에 들어가는 재료만 모은 묶음(튜플). 이 묶음이 같으면 문장도 같아도 됩니다.
@@ -72,10 +76,12 @@ def get_briefing(status: dict, now: datetime) -> tuple[str, str]:
         if text is None:
             raise ai_client.AIError("답에 등급이 없음 (규칙 위반)")
         result = {"key": key, "text": text, "source": "AI", "at": now}
+        last_call.update(at=now, ok=True, error=None)  # dict.update(키=값, ...) : 여러 값을 한 번에 바꿈
     except Exception as e:  # noqa: BLE001  ← AIError 뿐 아니라 대본 만들기 오류까지 모두 기본 문장으로
         # 3) 실패 → 기본 문장. 원인은 서버 터미널에만 출력 (손님 화면에는 안 보임)
         print(f"[briefing] {status['spot']} AI 실패 → 기본 문장: {e}")
         result = {"key": key, "text": fallback, "source": "기본 문장", "at": now}
+        last_call.update(at=now, ok=False, error=str(e))  # 오류 문장에는 키 값이 들어가지 않음
 
     with _lock:
         _cache[point_id] = result
