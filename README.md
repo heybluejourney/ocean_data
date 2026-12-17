@@ -55,7 +55,7 @@ FastAPI로 처음 직접 설계·구현한 백엔드 서버이고, 포트폴리�
 | 한국천문연구원 | 음양력, 해·달 출몰 |
 | 제주시 | 월파 감시 CCTV 위치 |
 
-공공데이터포털(data.go.kr)과 기상청 API허브의 인증키로 받아요. API별 요청 주소와 항목은 [data_api_note.md](data_api_note.md)에 정리했어요.
+공공데이터포털(data.go.kr)과 기상청 API허브의 인증키로 받아요. 
 
 ## 구조
 
@@ -132,7 +132,7 @@ ocean_data/
 │  ├─ css/style.css
 │  ├─ js/api.js, app.js
 │  └─ images/
-├─ docs/                  # 기획·설계서, 운영 가이드, 트러블슈팅 보고서 자리 (아직 비어 있음)
+├─ docs/                  # 기획·설계서, 운영 가이드, 트러블슈팅 보고서
 ├─ note/                  # 단계별 학습 노트 (식당 비유)
 ├─ .env                   # 실제 비밀값 (Git 제외)
 ├─ .env.example           # 키 이름만 적은 견본
@@ -211,9 +211,11 @@ pytest -m "not db"  # DB 없이 도는 테스트만 (128개, DB가 꺼져 있어
 
 | 문서 | 내용 |
 | --- | --- |
+| [docs/01_기획설계서.md](docs/01_기획설계서.md) | 목표·범위, 요구사항, 시스템·데이터·수집·AI 설계, API·화면, 바뀐 점과 한계 |
+| [docs/02_운영가이드.md](docs/02_운영가이드.md) | 서버 켜기, 수집 확인, `/api/health` 읽는 법, AI 사용량, 테스트, 백업 |
+| [docs/03_트러블슈팅보고서.md](docs/03_트러블슈팅보고서.md) | 개발 중 만난 문제 11건의 원인과 해결, 자주 나는 실수 |
 | [main_db_setup.md](main_db_setup.md) | DB·계정 만들기, 접속, 테이블 만들기, 수집기 실행 |
 | [main_db_plan.md](main_db_plan.md) | 테이블·수집기 목록과 설계 |
-| [data_api_note.md](data_api_note.md) | 공공 API별 요청 주소, 응답 항목, 제주 지역 코드, 수집 주기 |
 | [fastapi.md](fastapi.md) | FastAPI 구조와 파일별 역할 |
 | [note/](note/) | 단계별 학습 노트: 시스템 개요, 화면, 카운터, 주방장, DB·수집, 창고 직원, AI 브리핑, 테스트 |
 

@@ -1,7 +1,7 @@
 # ocean_data DB 구축 방법
 
 제주 바다 대시보드(ocean_data)가 쓰는 PostgreSQL DB를 준비하는 방법입니다.
-DB를 왜 쓰는지와 수집 방식은 [note/4-0.DB_collect.md](note/4-0.DB_collect.md)에, API별 요청 주소와 응답 항목은 [data_api_note.md](data_api_note.md)에 정리되어 있습니다.
+DB를 왜 쓰는지와 수집 방식은 [note/4-0.DB_collect.md](note/4-0.DB_collect.md)에 정리되어 있습니다.
 
 ## 지금 상태 (2026-12-15)
 
@@ -152,7 +152,7 @@ ocean_data는 **최신 데이터만 보관하는 캐시**라서 테이블 구조
 
 - 테이블 정의 SQL은 `database/` 폴더에, ORM 모델은 `backend/app/models/`에 둡니다.
 - 모든 데이터 테이블에는 **수집 시각 열**을 넣습니다. 오래된 데이터를 "최신 아님"으로 표시할 때 씁니다.
-- 테이블별 열 이름과 자료형은 API 응답 항목([data_api_note.md](data_api_note.md) 2장)을 보고 정합니다.
+- 테이블별 열 이름과 자료형은 API 응답 항목을 보고 정합니다.
 
 ### 테이블 만드는 방법
 
