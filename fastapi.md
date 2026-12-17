@@ -1,10 +1,11 @@
 # FastAPI 서버 골격 설계
 
-다른 팀 프로젝트의 FastAPI 골격을 참고해서 이 저장소(ocean_data)에 같은 구조를 만들기 위한 정리입니다.
+
 핵심 원칙은 **공통 부품은 먼저 완성해 두고, 주제별 기능은 정해진 자리에 채워 넣는 구조**입니다.
 
 > **2026-12-16 업데이트**: 처음(12-11)에는 설계안이었고, 지금은 **실제로 만든 코드 기준**으로 고쳤습니다.
 > 이 프로젝트는 기간 집계·분석 대시보드가 아니라 **실시간 기상·해양 현황 대시보드**라서, 참고한 골격과 달라진 부분이 있습니다. (7장)
+> **2026-12-17 업데이트**: AI 토큰·호출 한도(2-9)와 pytest 테스트(2-10)를 더했습니다. 계획한 단계는 모두 끝났습니다.
 > 식당 비유로 읽고 싶으면 [note/0.system.md](note/0.system.md)를 보세요.
 
 ---
@@ -22,27 +23,29 @@ backend/
 │   │   ├── database.py        ✅ engine, SessionLocal(세션 공장), Base, get_db()
 │   │   └── init_db.py         ✅ models/ 를 보고 테이블 만들기 + database/schema.sql 기록
 │   ├── common/              AI 관련 공통 부품
-│   │   ├── ai_client.py       ✅ Google Gemini 호출 (urllib), 실패는 AIError 하나로
+│   │   ├── ai_client.py       ✅ Google Gemini 호출 (urllib), 실패는 AIError 하나로, 오늘 사용량 장부
 │   │   └── prompt.py          ✅ 브리핑 대본 만들기 + AI 답 검사
 │   ├── models/              ✅ ORM 모델 14개 (테이블 = 클래스)
 │   ├── schemas/             ⬜ API 응답 모양 (Pydantic). 지금은 dict 를 그대로 응답
 │   ├── repositories/        ✅ DB 조회 함수 7개 파일 (select() 만)
-│   ├── services/            ✅ 지금 상태 만들기, 등급 규칙, 특보 해석, AI 브리핑
+│   ├── services/            ✅ 지금 상태 만들기, 등급 규칙, 특보 해석, AI 브리핑, 점검표
 │   │   ├── status.py
 │   │   ├── warning.py
-│   │   └── briefing.py
+│   │   ├── briefing.py
+│   │   └── health.py
 │   └── routers/             API 주소 (/api/...)
 │       ├── health.py          ✅ GET /api/health (백엔드·DB·AI 점검표)
 │       └── status.py          ✅ GET /api/status, /api/spots, /api/warnings
 ├── collectors/              ✅ 공공 API 수집기 13개 + common.py(공통 규칙) + startup.py(서버 시작 수집)
-└── tests/                   ⬜ 비어 있음
+├── tests/                   ✅ pytest 147개 (conftest.py + 테스트 파일 8개)
+└── pytest.ini               ✅ pytest 설정 (테스트 폴더, db 표시)
 frontend/                    ✅ 현황판 화면: index.html, css/style.css, js/api.js(주문), js/app.js(그리기)
 ```
 
 | 계층 | 하는 일 | 하지 않는 일 |
 | --- | --- | --- |
 | routers | 요청 파라미터 받기, DB 세션 받기(`Depends(get_db)`), 응답·상태 코드 돌려주기 | 계산, SQL |
-| services | 지금 값 골라 담기, 신선도 확인, 등급 정하기, (나중에) AI 호출 조립 | SQL 직접 작성 |
+| services | 지금 값 골라 담기, 신선도 확인, 등급 정하기, AI 브리핑 조립 | SQL 직접 작성 |
 | repositories | DB 조회 (읽기만) | 비즈니스 계산·해석 |
 | collectors | 공공 API 수집 → 정제 → DB 저장, `collect_log` 기록 | API 요청 처리 |
 | common | AI 부품 (모든 기능이 같이 씀) | 주제별 로직 |
@@ -70,6 +73,9 @@ frontend/                    ✅ 현황판 화면: index.html, css/style.css, js
 | `data_go_kr_api_key`, `kma_apihub_key` | 공공데이터포털·기상청 API허브 인증키 |
 | `gemini_api_key`, `gemini_model` | Google AI Studio(Gemini) 키와 모델. 모델이 비어 있으면 `gemini-3.5-flash-lite` |
 | `ai_timeout` | AI 응답을 기다리는 최대 시간 (기본 15초) |
+| `ai_max_output_tokens` | 답 1번의 최대 길이 (기본 300토큰) |
+| `ai_daily_calls_per_spot` | 지점 1곳의 하루 호출 횟수 (기본 2번) |
+| `ai_daily_call_limit`, `ai_daily_token_limit` | 서버 전체 하루 호출 횟수(기본 50)·토큰 수(기본 100,000). 0이면 제한 없음 |
 | `collect_on_startup` | 서버 시작 때 수집할지 (기본 `True`) |
 
 - ⬜ 필요해지면 추가: `cors_origins`
@@ -127,17 +133,17 @@ ORM 세션 **한 가지 방식**만 씁니다. (처음 설계의 psycopg 커넥�
 
 | 주소 | 응답 | 오류 |
 | --- | --- | --- |
-| `GET /api/health` | `status`(DB 정상이면 ok, 아니면 degraded), `db`(실제 접속), `ai`(키 유무·모델·마지막 호출 결과) | DB가 꺼져도 200 |
+| `GET /api/health` | `status`(DB 정상이면 ok, 아니면 degraded), `db`(실제 접속), `ai`(키 유무·모델·마지막 호출 결과·오늘 사용량과 한도) | DB가 꺼져도 200 |
 | `GET /api/status?spot=애월` | 수온(예측)·파고·풍속·풍향·기온·하늘·강수·조위·다음 만조/간조·특보·등급·신선도·브리핑 | 없는 지점 404, spot 빠짐 422 |
 | `GET /api/spots` | 24곳의 이름·좌표·등급·수온·파고·풍속·stale | |
 | `GET /api/warnings` | 살아 있는 특보 목록, 가장 최근 발표 원문, 태풍정보 | |
 
 ### 2-9. AI 브리핑: common/ + services/briefing.py (12-16)
-강의 자료의 과정 AI 서버는 강의실 내부망 전용이라, **Google AI Studio(Gemini) 무료 등급**으로 바꿨습니다. (결제를 연결하지 않은 프로젝트의 키 → 한도를 넘으면 요금이 아니라 429 거절)
+AI 브리핑은 개인 계정의 **Google AI Studio(Gemini) 무료 등급** 키로 부릅니다. (결제를 연결하지 않은 프로젝트의 키 → 한도를 넘으면 요금이 아니라 429 거절)
 
 | 파일 | 하는 일 |
 | --- | --- |
-| [common/ai_client.py](backend/app/common/ai_client.py) | `POST .../v1beta/models/{모델}:generateContent`, 키는 `x-goog-api-key` 헤더로. 키 없음·시간 초과·429·503·빈 응답을 모두 `AIError`로 |
+| [common/ai_client.py](backend/app/common/ai_client.py) | `POST .../v1beta/models/{모델}:generateContent`, 키는 `x-goog-api-key` 헤더로. 키 없음·시간 초과·429·503·빈 응답·잘린 답을 모두 `AIError`로. 보내기 전에 멈춘 실패(키 없음, 하루 한도 소진)는 자식 예외 `AINotSent` |
 | [common/prompt.py](backend/app/common/prompt.py) | `build_briefing_prompt`: 지금 값 + 등급(+뜻) → "이 값만 써서 2~3문장, 등급 그대로" 대본. `clean_briefing`: 마크다운 지우기, **답에 등급 글자가 없으면 불합격** |
 | [services/briefing.py](backend/app/services/briefing.py) | `get_briefing`: 저장해 둔 문장 → AI → 기본 문장 순서. 절대 예외를 올리지 않음 |
 
@@ -146,6 +152,19 @@ ORM 세션 **한 가지 방식**만 씁니다. (처음 설계의 psycopg 커넥�
 - `/api/status`(지점 하나)에서만 AI를 부르고, `/api/spots`(24곳)에서는 부르지 않습니다.
 - 응답의 `briefing_source`로 `"AI"` / `"기본 문장"`을 구분합니다.
 - 모델은 12-16에 시험해서 골랐습니다: `gemini-3.5-flash-lite` 2~3초 정상, `gemini-3.8-flash`는 503·시간 초과, `gemini-flash-latest`는 시간 초과.
+- **토큰·호출 한도 (12-17)**: 무료 한도를 지키려고 서버가 스스로 멈춥니다. 한도에 걸리면 AI 대신 기본 문장을 씁니다.
+  - 답 1번 길이 `maxOutputTokens` = `AI_MAX_OUTPUT_TOKENS`. 이 길이에서 잘린 답(`finishReason: MAX_TOKENS`)은 화면에 쓰지 않습니다.
+  - 지점 1곳 하루 2번 (`briefing.py`). Gemini에 실제로 요청이 간 호출만 셉니다. `AINotSent`면 센 횟수를 되돌립니다.
+  - 서버 전체 하루 호출·토큰 (`ai_client.py`). 응답의 `usageMetadata`로 토큰을 셉니다.
+  - 사용량은 메모리에만 있어서 서버를 다시 켜면 0부터 셉니다. `/api/health`의 `ai.usage_today`, `ai.spot_calls_today`로 봅니다.
+
+### 2-10. tests/ (12-17)
+`backend` 폴더에서 `pytest`(전체 147개) 또는 `pytest -m "not db"`(DB 없이 128개)로 돌립니다. 자세한 내용은 [note/7.test.md](note/7.test.md).
+
+- **인터넷 호출 금지**: [conftest.py](backend/tests/conftest.py)가 모든 테스트에서 `urllib.request.urlopen`을 막고, 필요한 테스트만 가짜 Gemini·가짜 공공 API 응답을 끼웁니다.
+- **설정 고정**: `.env` 값과 상관없이 테스트마다 키·한도를 같은 값으로 둡니다.
+- **DB는 바꾸지 않음**: DB 테스트(`@pytest.mark.db`)는 읽기만 하거나, `join_transaction_mode="create_savepoint"` 세션으로 수집기를 돌리고 끝에서 rollback 합니다. DB가 꺼져 있으면 건너뜁니다(skip).
+- API는 FastAPI `TestClient`로 부릅니다. `with` 없이 만들어서 lifespan(서버 시작 수집)이 돌지 않습니다.
 
 ---
 
@@ -171,7 +190,7 @@ ORM 세션 **한 가지 방식**만 씁니다. (처음 설계의 psycopg 커넥�
 
 ---
 
-## 4. 현재 상태 (2026-12-16 기준)
+## 4. 현재 상태 (2026-12-17 기준)
 
 | 파일 | 현재 | 남은 일 |
 | --- | --- | --- |
@@ -181,19 +200,22 @@ ORM 세션 **한 가지 방식**만 씁니다. (처음 설계의 psycopg 커넥�
 | models/ | 14개 | |
 | collectors/ | 수집기 13개 + startup | |
 | repositories/ | 7개 파일 | |
-| services/ | status.py, warning.py, briefing.py | |
+| services/ | status.py, warning.py, briefing.py, health.py | |
 | routers/ | health(점검표), status | |
-| common/ai_client.py, prompt.py | Gemini 호출, 브리핑 대본·검사 | |
+| common/ai_client.py, prompt.py | Gemini 호출·사용량 장부·한도, 브리핑 대본·검사 | |
 | schemas/ | 빈 패키지 | (선택) 응답 모델로 `/docs`에 응답 모양 표시 |
-| tests/ | 비어 있음 | pytest: `calc_level`, 특보 해석, 수집 실패 시험 |
+| tests/ | pytest 147개 (DB 없이 128개 + DB 19개) | |
 | frontend/ | 현황판: 특보 띠, 지점 카드 24개, 상세·AI 브리핑, 5분 자동 갱신 | |
 
 ## 5. 남은 순서
 
 1. ~~AI 브리핑~~ ✅ 12-16 (Gemini)
 2. ~~`/api/health`에서 DB·AI 상태까지 확인~~ ✅ 12-16 (AI는 실제 호출 없이 키·마지막 브리핑 결과만)
-3. `tests/` : 규칙(`calc_level`), 특보 해석(`active_warnings`), 브리핑 검사(`clean_briefing`)부터 pytest로
+3. ~~`tests/` : 규칙(`calc_level`), 특보 해석(`active_warnings`), 브리핑 검사(`clean_briefing`)부터 pytest로~~ ✅ 12-17 (수집기·AI 한도·API까지 147개)
 4. ~~`main.py`에 CORS, `frontend/` 정적 서빙 추가 → 4단계 화면~~ ✅ 12-16
+5. ~~AI 토큰·호출 한도~~ ✅ 12-17
+
+계획한 순서는 모두 끝났습니다. 남은 것은 선택 사항인 `schemas/`(응답 모양)와 `cors_origins` 설정입니다.
 
 ## 6. 라이브러리
 
@@ -206,6 +228,8 @@ ORM 세션 **한 가지 방식**만 씁니다. (처음 설계의 psycopg 커넥�
 | pydantic-settings | 2.16.4 | `.env` → `settings` |
 | SQLAlchemy | 2.1.10 | ORM: 모델·세션·`select()` |
 | psycopg[binary] | 3.3.10 | PostgreSQL 드라이버 |
+| pytest | 9.2.0 | 테스트 실행기 (개발용) |
+| httpx | 0.29.0 | FastAPI `TestClient`가 안에서 씀 (개발용) |
 
 공공 API 호출과 Gemini 호출 모두 기본 내장 모듈 `urllib`로 해서 따로 설치하지 않았습니다.
 
@@ -224,6 +248,5 @@ ORM 세션 **한 가지 방식**만 씁니다. (처음 설계의 psycopg 커넥�
 | `relationship(lazy="raise")` | 외래키·관계 없음 | 수집기가 테이블을 통째로 교체하므로 |
 | 주제별 API 4개 `/options`, `/summary`, `/insight`, `/chat` | `/status`, `/spots`, `/warnings` | 기간 필터·집계(분석)가 아니라 "지금 상태" 현황판이라서 |
 | `common/insight.py`, `chat.py` (분석 인사이트·질문하기) | 지점 브리핑 한 가지 (`prompt.py`) | AI는 숫자·등급을 2~3문장으로 옮기는 일만 함 |
-| 과정 AI 서버 (`AI_SERVER_URL` + `X-Team-Token`) | Google Gemini 무료 등급 (`GEMINI_API_KEY`) | 과정 서버는 강의실 내부망에서만 됨 |
 | `schemas/common.py`의 `CamelModel` (camelCase 응답) | dict 그대로, snake_case 응답 | 12-16 결정: 응답은 snake_case 로 통일 (파이썬 이름 = JSON 이름이라 변환이 필요 없음) |
 | AI 실패 → 502 | AI 실패 → 200 + 기본 문장 | 숫자·등급은 멀쩡하니 화면은 떠야 함 |

@@ -7,13 +7,13 @@ DB를 왜 쓰는지와 수집 방식은 [note/4-0.DB_collect.md](note/4-0.DB_col
 
 | 항목 | 값 | 상태 |
 |---|---|---|
-| DB 서버 | 이 PC (`localhost`, 내부망 IP `172.18.31.56`) | ✅ |
+| DB 서버 | 이 PC (`localhost`) | ✅ |
 | PostgreSQL | 19, 서비스 이름 `postgresql-x64-19`, 포트 5432 | ✅ 실행 중 |
 | DB 이름 | `ocean_data` (인코딩 UTF8, 소유자 `ocean_app`) | ✅ 생성함 |
 | `.env`의 `DATABASE_URL` | `postgresql+psycopg://ocean_app:***@localhost:5432/ocean_data` | ✅ 바꿈 (관리자 주소는 주석 `# ADMIN_DATABASE_URL`로 남김) |
 | 앱 전용 계정 | `ocean_app` (관리자 아님, `ocean_data`와 `public` 스키마의 소유자) | ✅ 만듦 (2번) |
 | 테이블 | 14개 (데이터 12 + 해안 지점 목록 `coast_point` 1 + 수집 기록 `collect_log` 1), 모두 소유자 `ocean_app` | ✅ 만듦 (4번) |
-| 데이터 적재 | 수집기 12개를 하나씩 실행해서 적재 (서버 시작 시 자동 수집은 아직) | ⏳ 진행 중 (5번) |
+| 데이터 적재 | 수집기 13개. 서버를 켤 때 오래된 데이터만 자동 수집 (`collectors/startup.py`) | ✅ 완료 (5번) |
 | 파이썬 DB 라이브러리 | `SQLAlchemy 2.1.10`, `psycopg 3.3.10` (+ `psycopg-binary`, `tzdata`) | ✅ 설치함 (3번) |
 | `backend/app/core/database.py` | engine, SessionLocal, Base, get_db, 접속 확인 함수 | ✅ 작성함, 접속 확인 (3-3번) |
 
@@ -23,8 +23,8 @@ DB를 왜 쓰는지와 수집 방식은 [note/4-0.DB_collect.md](note/4-0.DB_col
 1. DB 만들기              ✅ 완료
 2. 앱 전용 계정 만들기     ✅ 완료 (ocean_app)
 3. 파이썬에서 접속하기     ✅ 완료 (라이브러리 설치 + DATABASE_URL + database.py)
-4. 테이블 만들기          ✅ 완료 (최신 데이터 테이블 12개 + 수집 기록 테이블)
-5. 데이터 적재            ⏳ 수집기 12개 완료, 서버 시작 시·주기적 자동 수집은 다음 차례
+4. 테이블 만들기          ✅ 완료 (최신 데이터 테이블 12개 + 해안 지점 목록 + 수집 기록 = 14개)
+5. 데이터 적재            ✅ 완료 (수집기 13개, 서버 시작 시 자동 수집)
 ```
 
 ---
@@ -227,32 +227,6 @@ FROM collect_log ORDER BY api_name;
 
 ---
 
-## 팀원이 이 DB에 접속하려면 (필요할 때만)
-
-같은 내부망(`172.18.31.x`)의 다른 PC에서 이 PC의 `ocean_data`에 접속해야 할 때만 설정합니다. 혼자 쓸 때는 필요 없습니다.
-
-1. **외부 접속 받기**: `C:\Program Files\PostgreSQL\19\data\postgresql.conf`에서 `listen_addresses = '*'`로 바꿉니다.
-2. **허용할 IP 적기**: 같은 폴더의 `pg_hba.conf` 맨 아래에 팀원 PC의 IP를 한 줄씩 적습니다.
-   ```conf
-   # TYPE  DATABASE    USER       ADDRESS            METHOD
-   host    ocean_data  ocean_app  172.18.31.57/32    scram-sha-256
-   ```
-   - 내부망 대역 전체(`172.18.31.0/24`)를 열면 같은 강의실의 다른 팀 PC도 들어옵니다. 그래서 팀원 IP만 적습니다. IP는 각자 `ipconfig`로 확인합니다.
-3. **서비스 재시작** (관리자 PowerShell): `Restart-Service postgresql-x64-19`
-4. **방화벽 열기** (관리자 PowerShell)
-   ```powershell
-   New-NetFirewallRule -DisplayName 'PostgreSQL 5432 (ocean_data)' `
-     -Direction Inbound -Protocol TCP -LocalPort 5432 `
-     -RemoteAddress 172.18.31.57 -Action Allow -Profile Any
-   ```
-5. **팀원 `.env`**: `DATABASE_URL=postgresql+psycopg://ocean_app:비밀번호@172.18.31.56:5432/ocean_data`
-
-주의할 점:
-- 이 PC가 꺼지거나 IP가 바뀌면 팀원은 접속할 수 없습니다.
-- 수집기(collectors)는 **한 PC에서만** 돌립니다. 여러 PC에서 동시에 돌리면 같은 API를 여러 번 불러 호출 한도를 빨리 씁니다.
-
----
-
 ## 백업과 복구
 
 적재 데이터는 공공 API에서 언제든 다시 받을 수 있어서, 매일 백업할 필요는 없습니다. 테이블 구조를 크게 바꾸기 전에만 떠 둡니다.
@@ -276,5 +250,4 @@ FROM collect_log ORDER BY api_name;
 | `database "ocean_data" does not exist` | DB 이름 오타, 또는 아직 만들지 않음 | 1번 |
 | `permission denied for schema public` | `ocean_app`에 스키마 권한이 없음 | 2번 `ALTER SCHEMA public OWNER TO ocean_app` |
 | `Connection refused` | PostgreSQL 서비스가 꺼져 있음 | `Get-Service postgresql-x64-19` |
-| 다른 PC에서 `Connection timed out` | 방화벽, `listen_addresses` 설정 | "팀원이 이 DB에 접속하려면" 1~4번 |
 | `.env`를 고쳤는데 그대로 | 앞에 `DATABASE_URL=`이 두 번 들어감 등 오타 | `.env` 줄 확인, 서버 재시작 |

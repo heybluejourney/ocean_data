@@ -3,7 +3,7 @@
 # -----------------------------------------------------------------------------
 # - 식당으로 치면 "전문가에게 거는 전화기"입니다. 무엇을 물을지(대본)는 prompt.py 가 쓰고,
 #   이 파일은 그 대본을 Gemini 에 보내고 답 문장을 받아 오는 일만 합니다.
-# - 강의 자료의 과정 AI 서버(강의실 내부망 전용) 대신 Google AI Studio 무료 등급을 씁니다. (12-16)
+# - 개인 계정의 Google AI Studio 키(무료 등급)로 Gemini API 를 부릅니다. (12-16)
 #     주소: POST https://generativelanguage.googleapis.com/v1beta/models/{모델}:generateContent
 #     키  : 헤더 x-goog-api-key 에 담아 보냄
 #           (주소 ?key=... 에 넣으면 오류 메시지나 로그에 키가 찍힐 수 있어서 헤더로 보냄)
