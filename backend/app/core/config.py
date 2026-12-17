@@ -50,6 +50,16 @@ class Settings(BaseSettings):
                                                        # 결제를 연결하지 않은 프로젝트의 키라서 무료 등급으로 동작
     gemini_model: str = ""                             # 브리핑 모델. 비어 있으면 아래 기본값을 씀 (common/ai_client.py)
     ai_timeout: float = 15.0                           # AI 응답을 기다리는 최대 시간(초). 넘으면 기본 문장으로 대신함
+    # --- AI 토큰 사용량 한도 (common/ai_client.py) ---
+    #   토큰(token) : AI 가 글자를 세는 단위. 한글은 대략 1~2글자가 1토큰
+    #   한도를 넘으면 AI 를 부르지 않고 기본 문장을 씀 → 무료 한도가 바닥나거나 요금이 생기는 것을 막음
+    ai_max_output_tokens: int = 300                    # 답 1번의 최대 길이(토큰). 2~3문장이면 100 안팎
+    ai_daily_calls_per_spot: int = 2                   # 지점 1곳의 하루 최대 호출 횟수 (services/briefing.py, 0 이면 제한 없음)
+                                                       # 다 쓰면 그 지점은 다음 날까지 기본 문장
+    ai_daily_call_limit: int = 50                      # 모든 지점을 합친 하루 최대 호출 횟수 (0 이면 제한 없음)
+                                                       # 지점 24곳 × 2번 = 48 이라 보통은 지점 한도가 먼저 걸림 (안전장치)
+    ai_daily_token_limit: int = 100_000                # 하루 최대 토큰 수 = 보낸 대본 + 받은 답 (0 이면 제한 없음)
+                                                       # 100_000 : 숫자 사이 _ 는 읽기 쉽게 끊은 것 (100000 과 같음)
     data_go_kr_api_key: str = ""                       # 공공데이터포털(data.go.kr) 인증키 (비밀 값 → .env 에만 작성)
                                                        # 2주차 데이터 수집(collectors/)에서 사용
     kma_apihub_key: str = ""                           # 기상청 API허브(apihub.kma.go.kr) 인증키 (비밀 값 → .env 에만 작성)

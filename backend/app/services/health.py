@@ -34,6 +34,11 @@ def get_health() -> dict:
         "last_call_at": briefing.last_call["at"],
         "last_call_ok": briefing.last_call["ok"],
         "last_error": briefing.last_call["error"],
+        # 오늘 사용량과 한도 (호출 횟수·토큰 수). 서버를 다시 켜면 0 부터 다시 셈
+        "usage_today": ai_client.usage_today(),
+        # 지점별 오늘 호출 횟수 {point_id: 횟수}와 지점당 한도
+        "spot_calls_today": briefing.spot_calls_today(),
+        "spot_call_limit": settings.ai_daily_calls_per_spot or None,
     }
 
     # AI 가 안 돼도 기본 문장으로 화면은 뜨므로, 전체 상태는 DB 기준으로 정합니다.
