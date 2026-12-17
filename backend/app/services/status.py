@@ -32,7 +32,7 @@ from app.services.warning import active_warnings
 
 KST = ZoneInfo("Asia/Seoul")
 
-# --- 등급 기준값 (12-16 팀 결정) ---
+# --- 등급 기준값 (12-16) ---
 # 숫자를 코드 곳곳에 직접 쓰지 않고 이름을 붙여 위에 모아 둡니다.
 # 기준이 바뀌면 이 네 줄만 고치면 됩니다.
 DANGER_WAVE_HEIGHT = 1.5   # 위험: 파고(m)가 이 값 "이상"이면

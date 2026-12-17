@@ -12,7 +12,7 @@
 
 ## 1. 폴더 구조
 
-✅ 만듦 · ⬜ 아직 (빈 파일이거나 없음)
+✅ 만듦 
 
 ```
 backend/
@@ -26,7 +26,7 @@ backend/
 │   │   ├── ai_client.py       ✅ Google Gemini 호출 (urllib), 실패는 AIError 하나로, 오늘 사용량 장부
 │   │   └── prompt.py          ✅ 브리핑 대본 만들기 + AI 답 검사
 │   ├── models/              ✅ ORM 모델 14개 (테이블 = 클래스)
-│   ├── schemas/             ⬜ API 응답 모양 (Pydantic). 지금은 dict 를 그대로 응답
+│   ├── schemas/             ✅ API 응답 모양 (Pydantic): status.py(현황판 3개), health.py(점검표)
 │   ├── repositories/        ✅ DB 조회 함수 7개 파일 (select() 만)
 │   ├── services/            ✅ 지금 상태 만들기, 등급 규칙, 특보 해석, AI 브리핑, 점검표
 │   │   ├── status.py
@@ -37,7 +37,7 @@ backend/
 │       ├── health.py          ✅ GET /api/health (백엔드·DB·AI 점검표)
 │       └── status.py          ✅ GET /api/status, /api/spots, /api/warnings
 ├── collectors/              ✅ 공공 API 수집기 13개 + common.py(공통 규칙) + startup.py(서버 시작 수집)
-├── tests/                   ✅ pytest 147개 (conftest.py + 테스트 파일 8개)
+├── tests/                   ✅ pytest 196개 (conftest.py + 테스트 파일 10개)
 └── pytest.ini               ✅ pytest 설정 (테스트 폴더, db 표시)
 frontend/                    ✅ 현황판 화면: index.html, css/style.css, js/api.js(주문), js/app.js(그리기)
 ```
@@ -138,6 +138,11 @@ ORM 세션 **한 가지 방식**만 씁니다. (처음 설계의 psycopg 커넥�
 | `GET /api/spots` | 24곳의 이름·좌표·등급·수온·파고·풍속·stale | |
 | `GET /api/warnings` | 살아 있는 특보 목록, 가장 최근 발표 원문, 태풍정보 | |
 
+- **응답 모델 (12-17)**: 주소마다 `response_model`을 붙였습니다. (`/api/status` → `SpotStatus`, `/api/spots` → `list[SpotSummary]`, `/api/warnings` → `WarningStatus`, `/api/health` → `Health`, 모두 [schemas/](backend/app/schemas/)에 있음, 설명: [note/8.schemas.md](note/8.schemas.md))
+  - 서비스는 지금처럼 dict를 돌려주고, FastAPI가 그 dict를 응답 모델로 검사한 뒤 모델에 있는 칸만 내보냅니다.
+  - 붙이기 전후의 JSON을 비교해 보니 같았고, 달라진 곳은 `/api/health`의 `db`에 `"error": null` 칸이 늘 있게 된 것 하나뿐입니다.
+  - 서비스에 새 값을 넣고 모델을 안 고치면 그 값이 조용히 빠지므로, `tests/test_schemas.py`가 "서비스의 키 = 모델의 칸"을 확인합니다.
+
 ### 2-9. AI 브리핑: common/ + services/briefing.py (12-16)
 AI 브리핑은 개인 계정의 **Google AI Studio(Gemini) 무료 등급** 키로 부릅니다. (결제를 연결하지 않은 프로젝트의 키 → 한도를 넘으면 요금이 아니라 429 거절)
 
@@ -159,7 +164,7 @@ AI 브리핑은 개인 계정의 **Google AI Studio(Gemini) 무료 등급** 키�
   - 사용량은 메모리에만 있어서 서버를 다시 켜면 0부터 셉니다. `/api/health`의 `ai.usage_today`, `ai.spot_calls_today`로 봅니다.
 
 ### 2-10. tests/ (12-17)
-`backend` 폴더에서 `pytest`(전체 147개) 또는 `pytest -m "not db"`(DB 없이 128개)로 돌립니다. 자세한 내용은 [note/7.test.md](note/7.test.md).
+`backend` 폴더에서 `pytest`(전체 196개) 또는 `pytest -m "not db"`(DB 없이 173개)로 돌립니다. 자세한 내용은 [note/7.test.md](note/7.test.md).
 
 - **인터넷 호출 금지**: [conftest.py](backend/tests/conftest.py)가 모든 테스트에서 `urllib.request.urlopen`을 막고, 필요한 테스트만 가짜 Gemini·가짜 공공 API 응답을 끼웁니다.
 - **설정 고정**: `.env` 값과 상관없이 테스트마다 키·한도를 같은 값으로 둡니다.
@@ -203,8 +208,8 @@ AI 브리핑은 개인 계정의 **Google AI Studio(Gemini) 무료 등급** 키�
 | services/ | status.py, warning.py, briefing.py, health.py | |
 | routers/ | health(점검표), status | |
 | common/ai_client.py, prompt.py | Gemini 호출·사용량 장부·한도, 브리핑 대본·검사 | |
-| schemas/ | 빈 패키지 | (선택) 응답 모델로 `/docs`에 응답 모양 표시 |
-| tests/ | pytest 147개 (DB 없이 128개 + DB 19개) | |
+| schemas/ | 응답 모델 4개 (`SpotStatus`, `SpotSummary`, `WarningStatus`, `Health`) | |
+| tests/ | pytest 196개 (DB 없이 173개 + DB 23개) | |
 | frontend/ | 현황판: 특보 띠, 지점 카드 24개, 상세·AI 브리핑, 5분 자동 갱신 | |
 
 ## 5. 남은 순서
@@ -215,7 +220,9 @@ AI 브리핑은 개인 계정의 **Google AI Studio(Gemini) 무료 등급** 키�
 4. ~~`main.py`에 CORS, `frontend/` 정적 서빙 추가 → 4단계 화면~~ ✅ 12-16
 5. ~~AI 토큰·호출 한도~~ ✅ 12-17
 
-계획한 순서는 모두 끝났습니다. 남은 것은 선택 사항인 `schemas/`(응답 모양)와 `cors_origins` 설정입니다.
+6. ~~`schemas/` 응답 모델~~ ✅ 12-17
+
+계획한 순서는 모두 끝났습니다. 남은 것은 선택 사항인 `cors_origins` 설정입니다.
 
 ## 6. 라이브러리
 
@@ -248,5 +255,5 @@ AI 브리핑은 개인 계정의 **Google AI Studio(Gemini) 무료 등급** 키�
 | `relationship(lazy="raise")` | 외래키·관계 없음 | 수집기가 테이블을 통째로 교체하므로 |
 | 주제별 API 4개 `/options`, `/summary`, `/insight`, `/chat` | `/status`, `/spots`, `/warnings` | 기간 필터·집계(분석)가 아니라 "지금 상태" 현황판이라서 |
 | `common/insight.py`, `chat.py` (분석 인사이트·질문하기) | 지점 브리핑 한 가지 (`prompt.py`) | AI는 숫자·등급을 2~3문장으로 옮기는 일만 함 |
-| `schemas/common.py`의 `CamelModel` (camelCase 응답) | dict 그대로, snake_case 응답 | 12-16 결정: 응답은 snake_case 로 통일 (파이썬 이름 = JSON 이름이라 변환이 필요 없음) |
+| `schemas/common.py`의 `CamelModel` (camelCase 응답) | 기본 `BaseModel`, snake_case 응답 | 12-16 결정: 응답은 snake_case 로 통일 (파이썬 이름 = JSON 이름이라 변환이 필요 없음) |
 | AI 실패 → 502 | AI 실패 → 200 + 기본 문장 | 숫자·등급은 멀쩡하니 화면은 떠야 함 |

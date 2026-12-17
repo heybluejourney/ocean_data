@@ -3,5 +3,4 @@
 __pycache__/
 data/
 .pytest_cache/
-data_api_note.md
 data_api.md

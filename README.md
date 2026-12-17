@@ -21,7 +21,7 @@ FastAPI로 처음 직접 설계·구현한 백엔드 서버이고, 포트폴리�
 | 신선도 표시 | 데이터가 오래되면 화면에 "최신 아님"을 표시해요 |
 | 현황판 화면 | 권역(제주시·서귀포시·우도·추자도)별로 접고 펼치는 지점 카드, 지점 상세, 특보 띠, 5분 자동 갱신 |
 | 상태 점검 | `/api/health`로 DB 연결, AI 키·마지막 호출 결과와 오늘 사용량을 확인해요 |
-| 테스트 | pytest 147개. Gemini·공공 API는 가짜 응답으로 시험해서 토큰을 쓰지 않아요 |
+| 테스트 | pytest 196개. Gemini·공공 API는 가짜 응답으로 시험해서 토큰을 쓰지 않아요 |
 
 ### 등급 규칙
 
@@ -86,6 +86,7 @@ collectors/    입고 담당  공공 API → 손질 → DB 저장 (서버 켤 �
 | `GET /api/spots` | 지점 24곳의 지금 상태 요약 (AI 안 부름) |
 | `GET /api/status?spot=애월` | 지점 하나의 상세 상태와 AI 브리핑. 없는 지점이면 404 |
 | `GET /api/warnings` | 지금 발효 중인 기상특보와 최근 태풍정보 |
+| `POST /api/regions/recommend` | 조건(활동·제외 지점)을 body로 받아 제주 동·서·남·북 중 지금 바다가 좋은 방향을 추천 (AI 안 부름, 금지 지점은 추천 안 함, 항·포구·부두·추자도는 항상 제외) |
 | `GET /api/health` | DB·AI 상태 점검과 오늘 AI 사용량 (점검할 때 AI를 새로 부르지는 않음) |
 | `GET /` | 현황판 화면 (`frontend/`) |
 | `GET /docs` | 자동 API 문서 (Swagger) |
@@ -94,6 +95,7 @@ collectors/    입고 담당  공공 API → 손질 → DB 저장 (서버 켤 �
 
 ## AI 사용량 관리
 
+##### 로컬서버에서 프로젝트 테스트용으로 오전 1시간 1회 확인: 하루 호출 2회로 한도를 만듦
 무료 등급 키를 쓰기 때문에 서버가 스스로 멈추는 장치를 두었어요. 값은 `.env`에서 바꿀 수 있어요.
 
 | 항목 | 기본값 | 뜻 |
@@ -116,7 +118,7 @@ ocean_data/
 │  │  ├─ main.py          # FastAPI 시작점. 라우터 연결, 서버 시작 수집, 화면 파일 내주기
 │  │  ├─ core/            # config.py(.env 읽기), database.py(DB 연결), init_db.py(테이블 만들기)
 │  │  ├─ models/          # ORM 모델 = 테이블 정의 (14개)
-│  │  ├─ schemas/         # API 요청·응답 모양
+│  │  ├─ schemas/         # API 응답 모양 (Pydantic 응답 모델, /docs 에 표시)
 │  │  ├─ repositories/    # DB 조회 함수 (지점·관측·예보·물때·특보·수집 장부)
 │  │  ├─ services/        # status.py(상태·등급), warning.py(특보 해석), briefing.py(AI 브리핑), health.py(점검)
 │  │  ├─ routers/         # API 주소 (status.py, health.py)
@@ -199,12 +201,12 @@ python -m collectors.short_forecast      # 수집기 하나만 (예: 단기예�
 
 ```powershell
 cd backend
-pytest              # 전체 (147개, 약 2초)
-pytest -m "not db"  # DB 없이 도는 테스트만 (128개, DB가 꺼져 있어도 됨)
+pytest              # 전체 (196개, 약 2초)
+pytest -m "not db"  # DB 없이 도는 테스트만 (132개, DB가 꺼져 있어도 됨)
 ```
 
 - Gemini와 공공 API는 실제로 부르지 않고 가짜 응답을 써요. 토큰과 호출 한도를 쓰지 않아요.
-- DB 테스트(19개)는 실제 DB를 읽기만 하거나, 바꾼 내용을 끝에서 모두 취소(rollback)해요. DB가 꺼져 있으면 건너뛰어요.
+- DB 테스트(20개)는 실제 DB를 읽기만 하거나, 바꾼 내용을 끝에서 모두 취소(rollback)해요. DB가 꺼져 있으면 건너뛰어요.
 - 무엇을 확인하는지는 [note/7.test.md](note/7.test.md)에 정리했어요.
 
 ## 문서
@@ -217,7 +219,7 @@ pytest -m "not db"  # DB 없이 도는 테스트만 (128개, DB가 꺼져 있어
 | [main_db_setup.md](main_db_setup.md) | DB·계정 만들기, 접속, 테이블 만들기, 수집기 실행 |
 | [main_db_plan.md](main_db_plan.md) | 테이블·수집기 목록과 설계 |
 | [fastapi.md](fastapi.md) | FastAPI 구조와 파일별 역할 |
-| [note/](note/) | 단계별 학습 노트: 시스템 개요, 화면, 카운터, 주방장, DB·수집, 창고 직원, AI 브리핑, 테스트 |
+| [note/](note/) | 단계별 학습 노트: 시스템 개요, 화면, 카운터, 주방장, DB·수집, 창고 직원, AI 브리핑, 테스트, 응답 양식(schemas) |
 
 ## 주의 사항
 

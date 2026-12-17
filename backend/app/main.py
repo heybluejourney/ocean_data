@@ -34,8 +34,9 @@ from fastapi.staticfiles import StaticFiles
 # routers 폴더의 카운터들을 가져옵니다.
 #   health : 서버 상태 확인용 API (/api/health)
 #   status : 현황판 API (/api/status, /api/spots, /api/warnings)
+#   recommend : 방향 추천 API (POST /api/regions/recommend)
 from app.core.config import settings
-from app.routers import health, status
+from app.routers import health, recommend, status
 from collectors.startup import start_in_background
 
 
@@ -67,6 +68,7 @@ app = FastAPI(title="Ocean Data Dashboard", lifespan=lifespan)
 # 새 API 파일을 routers/ 에 추가하면, 여기에 include_router 한 줄을 더 쓰면 됩니다.
 app.include_router(health.router)
 app.include_router(status.router)
+app.include_router(recommend.router)
 
 # CORS 허가증: VS Code Live Server(5500번)로 화면을 열었을 때도 8000번 API 를 부를 수 있게 (note/1.frontend.md)
 #   브라우저는 "다른 주소(포트)에서 온 화면"이 API 를 부르는 것을 기본으로 막습니다.
@@ -74,7 +76,10 @@ app.include_router(status.router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5500", "http://127.0.0.1:5500"],
-    allow_methods=["GET"],  # 이 가게 메뉴는 전부 GET
+    # 이 가게 메뉴: GET(조회) + POST(방향 추천 /api/regions/recommend, 12-17)
+    #   JSON body 를 보내는 POST 는 브라우저가 먼저 "보내도 돼요?"(preflight, OPTIONS 요청)를 묻습니다.
+    #   여기에 POST 가 없으면 그 단계에서 막혀서 5500번 화면에서는 추천 요청을 보낼 수 없습니다.
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
